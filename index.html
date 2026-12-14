@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>DS Daemon Radar</title>
+  <style>
+    :root { --bg:#050912; --panel:#0b1424; --line:#1d3152; --text:#dceaff; --muted:#8394ae; --cyan:#28d4ea; --pink:#f473b7; --green:#38d49c; --yellow:#f1c75b; --red:#ff607a }
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;background:radial-gradient(circle at 50% -20%,#162943 0,#080d18 42%,#05070d 100%);color:var(--text);font:14px/1.35 Inter,system-ui,sans-serif}
+    header{height:64px;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);background:#070c16cc;position:sticky;top:0;z-index:10;backdrop-filter:blur(12px)}
+    h1{margin:0;font-size:15px;letter-spacing:.05em}h1 small{display:block;color:var(--muted);font-size:10px;font-weight:500;letter-spacing:.08em;margin-top:2px}
+    .tabs{display:flex;gap:6px}.tab,.btn{border:1px solid var(--line);background:#111c30;color:var(--text);border-radius:9px;padding:8px 12px;font:700 11px ui-monospace,monospace;cursor:pointer}.tab.active{border-color:var(--cyan);color:var(--cyan);box-shadow:inset 0 0 16px #28d4ea16}.tab:active,.btn:active{transform:translateY(1px)}
+    main{max-width:1120px;margin:0 auto;padding:18px}.view{display:none}.view.active{display:block}
+    .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+    .handheld{max-width:480px;margin:auto;padding:14px;border:1px solid #314568;border-radius:24px;background:linear-gradient(145deg,#1a2945,#0c1423);box-shadow:0 30px 70px #0009}
+    .screen{position:relative;overflow:hidden;border-radius:10px;border:2px solid #263f63;background:#02060b}.screen canvas{display:block;width:100%;aspect-ratio:16/10}
+    .hud{position:absolute;top:7px;left:9px;color:var(--green);font:10px ui-monospace,monospace;text-shadow:0 1px 5px #000}.hud.right{left:auto;right:9px;color:var(--yellow)}
+    .shield{position:absolute;top:8px;left:50%;width:43%;transform:translateX(-50%);text-align:center;color:#adefff;font:9px ui-monospace,monospace}.shield div{height:6px;border:1px solid #377e9a;margin-top:2px;background:#071220}.shield i{display:block;height:100%;background:linear-gradient(90deg,var(--cyan),#bdffff)}
+    .bottomHud{position:absolute;bottom:0;left:0;right:0;padding:12px 10px 7px;display:flex;justify-content:space-between;align-items:end;background:linear-gradient(transparent,#02050bdf);font:10px ui-monospace,monospace}.bar{width:112px;height:5px;background:#17243a;margin:3px 0}.bar i{display:block;height:100%;background:var(--green)}.bar.stam i{background:var(--cyan)}
+    .hit{position:absolute;left:0;right:0;top:43%;text-align:center;color:var(--red);font:800 15px ui-monospace,monospace;opacity:0;transition:.15s}
+    .radarDot{position:absolute;right:10px;bottom:53px;width:86px;height:86px;border:1px solid #58d8f2;border-radius:50%;background:rgba(2,19,31,.72)}
+    .hinge{height:12px;margin:9px 38px;border-radius:7px;background:repeating-linear-gradient(90deg,#21314d 0 6px,#111a2c 6px 12px)}
+    .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}.stat{border:1px solid var(--line);border-radius:8px;padding:7px;background:var(--panel);font:10px ui-monospace,monospace}.stat b{display:block;color:var(--muted);font-size:9px;text-transform:uppercase}
+    .controls{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:11px}.dpad{display:grid;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,44px);gap:4px;justify-content:center}.dpad button,.abxy button{height:44px;width:44px;border-radius:9px}.dpad button:nth-child(1){visibility:hidden}.dpad button:nth-child(3){visibility:hidden}.dpad button:nth-child(7){visibility:hidden}.dpad button:nth-child(9){visibility:hidden}.dpad .radar{font-size:8px;color:var(--yellow)}
+    .abxy{display:grid;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(3,44px);gap:4px;justify-content:center}.abxy button{width:48px;border-radius:50%;font-size:9px}.abxy button:nth-child(1){grid-column:2}.abxy button:nth-child(2){grid-column:1;grid-row:2}.abxy button:nth-child(3){grid-column:3;grid-row:2}.abxy button:nth-child(4){grid-column:2;grid-row:3}
+    .actions{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:7px;margin-top:10px}.actions .btn{padding:11px 5px}.fire{border-color:var(--red)!important;color:var(--red)!important}
+    .slider{display:block;margin-top:10px;color:var(--muted);font:10px ui-monospace,monospace}input[type=range]{width:100%;accent-color:var(--cyan)}
+    .keys{text-align:center;color:var(--muted);font-size:10px;margin:11px 0}
+    .consoleGrid,.cityGrid{display:grid;gap:14px}.consoleGrid{grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr)}@media(max-width:850px){.consoleGrid,.cityGrid{grid-template-columns:1fr}}
+    .card{background:#0a1120;border:1px solid var(--line);border-radius:14px;padding:12px}.card h2{font-size:14px;margin:0 0 4px}.card p{margin:0 0 9px;color:var(--muted);font-size:11px}.card .screen canvas{width:100%;aspect-ratio:900/620}
+    .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:9px}.tile{background:#111c30;border:1px solid var(--line);border-radius:8px;padding:8px;font:10px ui-monospace,monospace}.tile b{display:block;color:var(--muted);margin-bottom:3px}.buttons{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0}.buttons .btn{padding:7px 9px}
+    .telemetry{display:grid;grid-template-columns:repeat(2,1fr);gap:7px}.log{height:170px;overflow:auto;padding:8px;border:1px solid var(--line);border-radius:8px;background:#050914;color:#adc0dd;font:10px ui-monospace,monospace}.log div{border-bottom:1px dashed #192943;padding:2px 0}pre{display:none;max-height:180px;overflow:auto;background:#050914;border:1px solid var(--line);border-radius:8px;padding:8px;color:var(--green);white-space:pre-wrap}
+    .cityGrid{grid-template-columns:minmax(0,1fr) 380px}.cityGrid .screen canvas{aspect-ratio:560/700}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>DS DAEMON RADAR<small>Player front-face wired to engineering console</small></h1>
+    <nav class="tabs">
+      <button class="tab active" data-view="player">Player</button>
+      <button class="tab" data-view="console">Console</button>
+      <button class="tab" data-view="city">City</button>
+    </nav>
+  </header>
+  <main>
+    <section id="player" class="view active">
+      <div class="handheld">
+        <div class="screen" id="playerScreen">
+          <canvas id="pov" width="960" height="600"></canvas>
+          <canvas id="miniRadar" class="radarDot" width="240" height="240"></canvas>
+          <div class="shield">SHIELDS<div><i id="shieldBar"></i></div></div>
+          <div class="hud" id="hudLeft">HDG 058° · R=60m · 0%</div><div class="hud right" id="hudRight">WALK</div>
+          <div class="hit" id="hit">✕ HIT</div>
+          <div class="bottomHud"><div><b id="rank">LVL 01 · OPERATIVE · 0 XP</b><div>HP <span id="hp">99</span></div><div class="bar"><i id="hpBar"></i></div><div>STAM <span id="stam">60</span>%</div><div class="bar stam"><i id="stamBar"></i></div></div><div style="text-align:right"><div id="hostiles">HOSTILES 3</div><div>M4A1-CAPSULE</div><b id="ammo" style="font-size:14px">30 / 120</b></div></div>
+        </div>
+        <div class="hinge"></div>
+        <div class="stats">
+          <div class="stat"><b>Geofence</b><span id="geo">INSIDE</span></div><div class="stat"><b>Elevation</b><span id="alt">6.0 m</span></div><div class="stat"><b>Charge</b><span id="charge">18%</span></div>
+          <div class="stat"><b>BLE MAC</b><span id="mac">DETACHED</span></div><div class="stat"><b>-IR / Solar</b><span id="irStatus">ACTIVE</span></div><div class="stat"><b>CPU to radar</b><span id="cpu">44%</span></div>
+        </div>
+        <div class="controls">
+          <div class="dpad"><button class="btn" data-action="up">▲</button><button></button><button></button><button class="btn" data-action="left">◀</button><button class="btn radar" data-action="sweep">RDR</button><button class="btn" data-action="right">▶</button><button></button><button class="btn" data-action="down">▼</button><button></button></div>
+          <div class="abxy"><button class="btn" data-action="hover">X<br>HOVER</button><button class="btn" data-action="mac">Y<br>MAC</button><button class="btn" data-action="pulse">A<br>PULSE</button><button class="btn" data-action="sweep">B<br>SWEEP</button></div>
+        </div>
+        <div class="actions"><button class="btn" data-action="ads" id="adsBtn">ADS: HIP</button><button class="btn fire" data-action="fire">FIRE [F]</button><button class="btn" data-action="reload">RELOAD [R]</button></div>
+        <div class="buttons" style="justify-content:center"><button class="btn" data-action="ir">SELECT · -IR/SOL</button><button class="btn" data-action="env">START · ENV</button></div>
+        <label class="slider">Hover altitude <span id="altVal">6</span> m <input id="altSlider" type="range" min="0" max="24" value="6"></label>
+      </div>
+      <div class="keys mono">W/S or ▲▼ move · A/D or ◀▶ turn · drag to look · tap to fire · Q hover · E MAC · B sweep · Space pulse · F fire · V ADS · R reload · C -IR/Solar · Enter env</div>
+    </section>
+
+    <section id="console" class="view">
+      <div class="consoleGrid">
+        <div class="card"><h2>3D-style Stage · top-down</h2><p id="modeText">Mode HYBRID-ENG · daemon patrols the radar sweep</p><div class="screen"><canvas id="stage" width="900" height="620"></canvas></div>
+          <div class="tiles"><div class="tile" style="color:var(--red)"><b>-IR tower</b><span id="towerVal">-80.8 dBm · BEAM</span></div><div class="tile" style="color:var(--yellow)"><b>Solar sat / gen</b><span id="solarVal">0.0 W · SAT/GEN</span></div><div class="tile" style="color:var(--cyan)"><b>CPU-node</b><span id="cpuVal">44% → RADAR</span></div><div class="tile" style="color:var(--green)"><b>Radar sweep</b><span id="radarVal">R=60m · PH 0.00</span></div></div>
+          <label class="slider">(-) IR irradiation <span id="irVal">45%</span><input id="irRange" type="range" min="0" max="100" value="45"></label><label class="slider">Solar output <span id="solarRangeVal">0%</span><input id="solarRange" type="range" min="0" max="100" value="0"></label>
+        </div>
+        <div class="card"><h2>Controls &amp; Telemetry</h2><p>Shared live state across views.</p><div class="buttons"><button class="btn" data-action="pause" id="pauseBtn">Pause tick</button><button class="btn" data-action="reset">Reset pose</button><button class="btn" data-action="sweep">Orbit</button><button class="btn" data-action="hover">Daemon</button><button class="btn" data-action="mac">MAC</button><button class="btn" data-action="env">Env</button><button class="btn" data-action="ir">-IR/Solar</button><button class="btn fire" data-action="fire">Fire</button><button class="btn" data-action="wave">New wave</button></div>
+          <div class="telemetry"><div class="tile"><b>Tick</b><span id="tick">134</span></div><div class="tile"><b>Geofence 152.4 m</b><span id="geoConsole">INSIDE</span></div><div class="tile"><b>HR / RMSSD</b><span id="bio">64 bpm / 45.1 ms</span></div><div class="tile"><b>Mean RSSI</b><span id="rssi">-57.6 dBm</span></div><div class="tile"><b>Kernel score</b><span id="kernel">0.816</span></div><div class="tile"><b>Pose x / z</b><span id="pose">28.5 / -31.1</span></div></div>
+          <div class="buttons"><button class="btn" id="exportBtn">Externalize capsule (JSON)</button><button class="btn" id="copyBtn">Copy</button></div><pre id="json"></pre><h2 style="margin-top:10px">Event log</h2><div class="log" id="log"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="city" class="view">
+      <div class="cityGrid">
+        <div class="card"><h2>Procedural city · OSM → splines → lanes → traffic</h2><p>Road splines, 3.5 m lane offsets and background traffic.</p><div class="screen"><canvas id="cityCanvas" width="560" height="700"></canvas></div><div class="buttons"><button class="btn" data-action="cityGate">Drop daemon at city gate</button><button class="btn" data-action="wave">New drone wave</button></div></div>
+        <div class="card"><h2>Pipeline status</h2><div class="tiles" style="grid-template-columns:repeat(3,1fr)"><div class="tile"><b>OSM nodes</b><span id="nodes">16</span></div><div class="tile"><b>Road splines</b><span id="splines">8</span></div><div class="tile"><b>Traffic lanes</b><span id="lanes">16</span></div><div class="tile"><b>Buildings</b><span id="buildings">18</span></div><div class="tile"><b>Vehicles</b><span id="vehicles">24</span></div><div class="tile"><b>Avg speed</b><span id="speed">36 km/h</span></div></div>
+          <label class="slider">Traffic density · <span id="vehicleVal">24</span> vehicles <input id="vehicleRange" type="range" min="0" max="60" value="24"></label><label class="slider">Traffic speed · <span id="speedVal">1.00</span>× <input id="speedRange" type="range" min="30" max="250" value="100"></label>
+          <h2 style="margin-top:12px;font-size:12px">NPC driver · [steering, throttle, brake, handbrake]</h2><pre id="driver" style="display:block;height:130px"></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script>
+  (()=>{'use strict';
+    const $=id=>document.getElementById(id), clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+    const state={tick:134,paused:false,x:28.5,z:-31.1,y:6,yaw:.08,hover:true,patrol:true,mac:false,ir:true,irLevel:.45,solar:0,charge:.18,hp:99,stam:60,xp:0,lvl:1,ammo:30,reserve:120,ads:false,rl:false,sweep:0,env:0,cpu:.44,inside:true};
+    const envs=['HYBRID-ENG','DIGITAL-ENG','VIRTUAL-ONLY'], drones=[{id:'DRONE-1',x:-40,y:8,z:18,hp:60},{id:'DRONE-2',x:48,y:5,z:30,hp:60},{id:'DRONE-3',x:-20,y:11,z:-55,hp:60}];
+    let bc,peers=0,flash=0,drag=null, last=performance.now(),traffic=[],speedScale=1;
+    try{bc=new BroadcastChannel('ds-daemon-radar');bc.onmessage=e=>{if(e.data?.state){peers=1;Object.assign(state,e.data.state);update()}}}catch(e){}
+    const broadcast=()=>bc?.postMessage({state:{...state,x:state.x,z:state.z,y:state.y,yaw:state.yaw,hover:state.hover,mac:state.mac,ir:state.ir,irLevel:state.irLevel,solar:state.solar,charge:state.charge,hp:state.hp,stam:state.stam,xp:state.xp,lvl:state.lvl,ammo:state.ammo,reserve:state.reserve,ads:state.ads,sweep:state.sweep,env:state.env,cpu:state.cpu,paused:state.paused,inside:state.inside}});
+    function log(msg){const row=document.createElement('div');row.textContent=new Date().toLocaleTimeString()+' · '+msg;$('log').prepend(row)}
+    log('Daemon online · BLE MAC 07:32:00:0A:41:79 detached');
+    function hit(msg){$('hit').textContent=msg;$('hit').style.opacity=1;clearTimeout(hit.timer);hit.timer=setTimeout(()=>$('hit').style.opacity=0,280)}
+    const action={
+      up(){state.patrol=false;state.z+=5},down(){state.patrol=false;state.z-=5},left(){state.yaw-=.25},right(){state.yaw+=.25},
+      hover(){state.hover=!state.hover;state.y=state.hover?Math.max(6,state.y):0},mac(){state.mac=!state.mac},
+      pulse(){state.charge=clamp(state.charge+.1,0,1);state.cpu=clamp(state.cpu+.05,0,1);hit('PULSE');broadcast()},
+      sweep(){state.sweep=.04;state.patrol=!state.patrol},ads(){state.ads=!state.ads},ir(){state.ir=!state.ir},
+      env(){state.env=(state.env+1)%3},pause(){state.paused=!state.paused},reset(){Object.assign(state,{x:28.5,z:-31.1,y:6,yaw:.08,hover:true,patrol:true});log('Pose reset')},
+      fire(){
+        if(state.rl)return;if(state.ammo<=0){action.reload();return}state.ammo--;flash=1;
+        let best=-1,bd=999,fx=Math.sin(state.yaw),fz=Math.cos(state.yaw);
+        drones.forEach((d,i)=>{const dx=d.x-state.x,dz=d.z-state.z,dist=Math.hypot(dx,dz);if(dist<110){const ang=Math.acos(clamp((dx/dist)*fx+(dz/dist)*fz,-1,1));if(ang<(state.ads?.34:.52)&&dist<bd){bd=dist;best=i}}});
+        if(best>=0){const d=drones[best],damage=state.ads?35:24;d.hp-=damage;state.xp+=25;hit('✕ HIT -'+damage+' HP (+25 XP)');
+          if(d.hp<=0){state.xp+=75;d.hp=60;d.x=40+(Math.random()*80-40);d.z=40+(Math.random()*80-40);log('Takedown (+75 XP)')}
+          state.lvl=Math.floor(state.xp/150)+1
+        }
+      },
+      reload(){if(state.rl||state.ammo===30||state.reserve<=0)return;state.rl=true;setTimeout(()=>{const n=Math.min(30-state.ammo,state.reserve);state.ammo+=n;state.reserve-=n;state.rl=false;broadcast()},650)},
+      wave(){drones.forEach((d,i)=>{d.hp=60;d.x=35+i*18;d.z=-25+i*22});log('New hostile wave (3 drones)')},
+      cityGate(){Object.assign(state,{x:50,z:0,y:0,hover:false,patrol:false,yaw:Math.PI/2})}
+    };
+    document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>{action[b.dataset.action]?.();broadcast();update()}));
+    const keys={ArrowUp:'up',w:'up',ArrowDown:'down',s:'down',ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right',q:'hover',e:'mac',b:'sweep',' ':'pulse',f:'fire',v:'ads',r:'reload',c:'ir',Enter:'env'};
+    addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k=keys[e.key]||keys[e.key.toLowerCase?.()];if(k){e.preventDefault();action[k]?.();broadcast();update()}});
+    document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>show(t.dataset.view));
+    function show(v){document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id===v));document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.view===v));location.hash=v}
+    show(location.hash.slice(1)||'player');
+    $('altSlider').oninput=e=>{state.y=+e.target.value;state.hover=state.y>0;broadcast();update()};
+    $('irRange').oninput=e=>{state.irLevel=+e.target.value/100;update()};
+    $('solarRange').oninput=e=>{state.solar=+e.target.value/100;update()};
+    $('vehicleRange').oninput=e=>{$('vehicleVal').textContent=e.target.value;setTraffic(+e.target.value)};
+    $('speedRange').oninput=e=>{speedScale=+e.target.value/100;$('speedVal').textContent=speedScale.toFixed(2)};
+    $('exportBtn').onclick=()=>{$('json').style.display='block';$('json').textContent=JSON.stringify({capsule:'ds-daemon-radar',timestamp:new Date().toISOString(),pose:{x:state.x,y:state.y,z:state.z,yaw:state.yaw},radar:{radius:60,phase:state.sweep,orbit:state.patrol},medium:{ir:state.irLevel,solar:state.solar,cpu:state.cpu},rpg:{hp:state.hp,xp:state.xp,level:state.lvl,ammo:state.ammo,reserve:state.reserve}},null,2)};
+    $('copyBtn').onclick=async()=>{if(!$('json').textContent)$('exportBtn').click();try{await navigator.clipboard.writeText($('json').textContent);log('Capsule JSON copied')}catch(e){log('Clipboard unavailable')}};
+    const pov=$('pov');
+    pov.onpointerdown=e=>{drag={x:e.clientX,moved:0};pov.setPointerCapture?.(e.pointerId)};
+    pov.onpointermove=e=>{if(!drag)return;const dx=e.clientX-drag.x;drag.x=e.clientX;drag.moved+=Math.abs(dx);state.yaw-=dx*.006;state.patrol=false};
+    pov.onpointerup=()=>{if(drag&&drag.moved<5)action.fire();drag=null;broadcast()};
+    function setTraffic(n){traffic=Array.from({length:n},(_,i)=>({lane:i%8,x:20+(i*37)%300-150,z:-60+(i*53)%210-105,speed:18+Math.random()*22,phase:Math.random()*6.28}));$('vehicles').textContent=n}
+    setTraffic(24);
+    function drawPov(t){
+      const c=pov,g=c.getContext('2d'),W=c.width,H=c.height,cx=W/2,cy=H*.52,sky=g.createLinearGradient(0,0,0,cy);sky.addColorStop(0,'#88bad5');sky.addColorStop(1,'#d0e7dd');
+      g.fillStyle=sky;g.fillRect(0,0,W,H);g.fillStyle='#667b6d';g.fillRect(0,cy,W,H-cy);
+      const horizon=cy-8,gScale=H*.75;
+      g.fillStyle='#b79a72';g.beginPath();g.moveTo(cx-80,H);g.lineTo(cx-30,horizon);g.lineTo(cx+30,horizon);g.lineTo(cx+80,H);g.fill();
+      for(let i=-8;i<=8;i++){g.strokeStyle='#9eb3b9';g.lineWidth=1;g.beginPath();g.moveTo(cx+i*18,horizon);g.lineTo(cx+i*78,H);g.stroke()}
+      g.fillStyle='rgba(255,255,255,.45)';for(let i=-5;i<=5;i++){const x=cx+i*110+(state.yaw*40)%110;g.fillRect(x,horizon+20,42,8)}
+      for(let i=0;i<8;i++){const x=cx+(i-4)*170-Math.sin(state.yaw)*80,w=90+i%3*15,h=90+(i%4)*25;g.fillStyle=['#718b91','#87948c','#66758a','#8d7772'][i%4];g.fillRect(x,horizon-h,w,h)}
+      drones.forEach((d,i)=>{const dx=d.x-state.x,dz=d.z-state.z,cs=Math.cos(state.yaw),sn=Math.sin(state.yaw),sx=dx*cs-dz*sn,sz=dx*sn+dz*cs;if(sz>-90){const scale=650/(Math.max(70,Math.abs(sz)+70)),x=cx+sx*scale,y=horizon-sz*.12-state.y*.5;g.fillStyle='#ea526b';g.beginPath();g.arc(x,y,12*scale/2.2,0,Math.PI*2);g.fill();g.strokeStyle='#ff98a7';g.stroke();g.fillStyle='#ffe0a3';g.fillRect(x-2,y-2,4,4)}})
+      g.save();g.translate(cx,cy);g.rotate(state.yaw*.08);g.strokeStyle='#ffdf79';g.globalAlpha=.35;g.beginPath();g.moveTo(0,0);g.lineTo(0,-H*.38);g.stroke();g.restore();g.globalAlpha=1;
+      g.fillStyle='#181e27';g.beginPath();g.moveTo(cx-82,H);g.lineTo(cx-50,H);g.lineTo(cx-28,H-80);g.lineTo(cx+28,H-80);g.lineTo(cx+50,H);g.lineTo(cx+82,H);g.lineTo(cx+42,H-118);g.lineTo(cx-42,H-118);g.fill();
+      g.fillStyle='#303b48';g.fillRect(cx-16,H-105,32,105);g.fillStyle='#77dfef';g.fillRect(cx-8,H-92,16,72);
+      g.strokeStyle='#9ff6ff';g.beginPath();g.arc(cx,cy,12,0,Math.PI*2);g.stroke();g.beginPath();g.moveTo(cx-18,cy);g.lineTo(cx+18,cy);g.moveTo(cx,cy-18);g.lineTo(cx,cy+18);g.stroke();
+    }
+    function drawMini(){
+      const c=$('miniRadar'),g=c.getContext('2d'),W=c.width,cx=W/2;g.clearRect(0,0,W,W);g.fillStyle='#06121d';g.fillRect(0,0,W,W);
+      g.strokeStyle='#48c8dd';for(let r=30;r<W/2;r+=38){g.beginPath();g.arc(cx,cx,r,0,Math.PI*2);g.stroke()}
+      g.strokeStyle='#5bd8bc';g.beginPath();g.moveTo(cx,cx);g.lineTo(cx+Math.cos(performance.now()/900)*cx,cx+Math.sin(performance.now()/900)*cx);g.stroke();
+      drones.forEach(d=>{const dx=(d.x-state.x)*1.1,dz=(d.z-state.z)*1.1,gx=cx+dx,gy=cx+dz;if(gx>0&&gx<W&&gy>0&&gy<W){g.fillStyle='#ff607a';g.beginPath();g.arc(gx,gy,5,0,Math.PI*2);g.fill()}});
+      g.fillStyle='#fff';g.beginPath();g.moveTo(cx,cx-9);g.lineTo(cx-7,cx+8);g.lineTo(cx+7,cx+8);g.fill()
+    }
+    function drawStage(){
+      const c=$('stage'),g=c.getContext('2d'),W=c.width,H=c.height,cx=W/2,cy=H/2,scale=Math.min(W,H)/190;
+      g.fillStyle='#020711';g.fillRect(0,0,W,H);g.strokeStyle='#17324a';
+      for(let x=0;x<W;x+=40){g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke()}for(let y=0;y<H;y+=40){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}
+      g.strokeStyle='#32d4df';for(let r=35;r<=150;r+=35){g.beginPath();g.arc(cx,cy,r*scale/1.1,0,Math.PI*2);g.stroke()}
+      const sweep=performance.now()/1400;g.strokeStyle='#70e9b4';g.beginPath();g.moveTo(cx,cy);g.lineTo(cx+Math.cos(sweep)*150*scale/1.1,cy+Math.sin(sweep)*150*scale/1.1);g.stroke();
+      g.fillStyle='#f06d83';g.fillRect(cx-175*scale/1.1,cy+55*scale/1.1,14,14);g.fillStyle='#f1c75b';g.fillRect(cx+155*scale/1.1,cy-70*scale/1.1,18,10);
+      g.fillStyle='#28d4ea';g.beginPath();g.arc(cx+(state.x-28)*2.2,cy+(state.z+31)*2.2,7,0,Math.PI*2);g.fill();
+      drones.forEach(d=>{g.fillStyle='#ff607a';g.beginPath();g.arc(cx+d.x*2.2,cy+d.z*2.2,7,0,Math.PI*2);g.fill();g.strokeStyle='#ff8ba0';g.stroke()});
+      g.fillStyle='#8394ae';g.font='12px monospace';g.fillText('-IR tower',cx-170*scale/1.1,cy+82*scale/1.1);g.fillText('Solar sat',cx+145*scale/1.1,cy-76*scale/1.1)
+    }
+    function drawCity(){
+      const c=$('cityCanvas'),g=c.getContext('2d'),W=c.width,H=c.height,gx=48,gy=0,scale=3.1;
+      g.fillStyle='#080e18';g.fillRect(0,0,W,H);g.strokeStyle='#26384c';g.lineWidth=12;
+      for(let x=-80;x<260;x+=32){g.beginPath();g.moveTo(gx+x*scale,0);g.lineTo(gx+x*scale,H);g.stroke()}for(let y=-70;y<180;y+=40){g.beginPath();g.moveTo(0,gy+y*scale+80);g.lineTo(W,gy+y*scale+80);g.stroke()}
+      g.lineWidth=1;g.strokeStyle='#f1c75b';for(let x=-80;x<260;x+=32){g.beginPath();g.moveTo(gx+x*scale,0);g.lineTo(gx+x*scale,H);g.stroke()}for(let y=-70;y<180;y+=40){g.beginPath();g.moveTo(0,gy+y*scale+80);g.lineTo(W,gy+y*scale+80);g.stroke()}
+      for(let r=0;r<4;r++)for(let x=0;x<4;x++){g.fillStyle=['#304657','#3d5363','#263d50','#445766'][(r+x)%4];g.fillRect(30+x*125+r%2*8,35+r*160,92,112)}
+      traffic.forEach((v,i)=>{const px=30+(v.phase*29+performance.now()/45*v.speed/30)%520,py=20+(v.z+70)*scale*.45+Math.sin(performance.now()/800+i)*4;g.fillStyle=i%5===0?'#ff607a':'#70c5dc';g.fillRect(clamp(px,0,W-9),clamp(py,0,H-5),9,5)});
+      g.fillStyle='#f473b7';g.beginPath();g.arc(280+(state.x-28)*2.2,580+(state.z+31)*2.2,7,0,Math.PI*2);g.fill();
+      const first=traffic[0];if(first){const px=clamp(30+(first.phase*29+performance.now()/45*first.speed/30)%520,0,W-9),py=clamp(20+(first.z+70)*scale*.45,0,H-5);$('driver').textContent='veh01  '+[((Math.sin(performance.now()/700)+1)/2-.5).toFixed(2),(first.speed/50).toFixed(2),(first.speed<20?1:0).toFixed(2),(first.speed<12?1:0).toFixed(2)].join('  ')}
+    }
+    function update(){
+      $('shieldBar').style.width=state.hp+'%';$('hp').textContent=state.hp;$('hpBar').style.width=state.hp+'%';$('stam').textContent=Math.round(state.stam);$('stamBar').style.width=state.stam+'%';
+      $('rank').textContent=`LVL ${String(state.lvl).padStart(2,'0')} · OPERATIVE · ${state.xp} XP`;$('hostiles').textContent='HOSTILES '+drones.length;$('ammo').textContent=state.rl?'RELOADING':`${state.ammo} / ${state.reserve}`;$('adsBtn').textContent='ADS: '+(state.ads?'ON':'HIP');
+      $('alt').textContent=state.y.toFixed(1)+' m';$('altVal').textContent=Math.round(state.y);$('charge').textContent=Math.round(state.charge*100)+'%';$('mac').textContent=state.mac?'ALIGNED':'DETACHED';$('irStatus').textContent=state.ir?'ACTIVE':'MUTED';$('cpu').textContent=Math.round(state.cpu*100)+'%';$('hudRight').textContent=state.hover?'HOVER':'WALK';
+      $('hudLeft').textContent=`HDG ${String(Math.round((state.yaw*180/Math.PI)%360+360)%360).padStart(3,'0')}° · R=60m · ${Math.round(state.sweep*100)}%`;
+      $('geo').textContent=$('geoConsole').textContent=state.inside?'INSIDE':'OUTSIDE';$('towerVal').textContent=state.ir?(-88+state.irLevel*16).toFixed(1)+' dBm · BEAM':'MUTED';$('solarVal').textContent=(state.solar*185).toFixed(1)+' W · SAT/GEN';$('cpuVal').textContent=Math.round(state.cpu*100)+'% → RADAR';$('radarVal').textContent='R=60m · PH '+state.sweep.toFixed(2);$('irVal').textContent=Math.round(state.irLevel*100)+'%';$('solarRangeVal').textContent=Math.round(state.solar*100)+'%';
+      $('modeText').textContent='Mode '+envs[state.env]+' · daemon patrols the radar sweep';$('pauseBtn').textContent=state.paused?'Resume tick':'Pause tick';$('tick').textContent=state.tick;$('pose').textContent=state.x.toFixed(1)+' / '+state.z.toFixed(1);$('rssi').textContent=(-57.6+state.cpu*3).toFixed(1)+' dBm';$('kernel').textContent=(.78+state.charge*.2).toFixed(3);$('bio').textContent=(64+Math.round(state.charge*4))+' bpm / '+(45.1-state.charge*5).toFixed(1)+' ms';
+    }
+    function tick(now){
+      const dt=Math.min(.05,(now-last)/1000);last=now;if(!state.paused){state.tick++;state.sweep=state.sweep?clamp(state.sweep+.08,0,1):0;if(state.patrol){const a=now/1800;state.x+=(Math.cos(a)*43-state.x)*dt*.3;state.z+=(Math.sin(a)*43-state.z)*dt*.3}state.cpu=clamp(.25+(state.irLevel*.55+state.solar*.45)*.75,0,1);state.stam=clamp(state.stam+(state.hover?-dt*.4:dt*.7),0,100);if(state.stam<=0&&state.hover){state.hover=false;state.y=0}}
+      flash=Math.max(0,flash-dt*3);drawPov(now);drawMini();drawStage();drawCity();update();broadcast();requestAnimationFrame(tick);
+    }
+    update();requestAnimationFrame(tick);
+  })();
+  </script>
+</body>
+</html>
